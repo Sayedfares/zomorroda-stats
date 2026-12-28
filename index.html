@@ -50,7 +50,6 @@ function draw(){
     <p>المعلّقين: ولاد ${people('ولد')} — بنات ${people('بنت')} — مش محدد ${people('')}</p>`
     +(nums.length?'<p>الأرقام (ولاد/بنات): '+nums.map(([n,l])=>`<b>${n}${n===ANSWER?' ✅':''}</b>: ${l.filter(c=>c.s==='ولد').length}/${l.filter(c=>c.s==='بنت').length}`).join(' · ')+'</p>':'')
     +`<details><summary>النقط بتتحسب إزاي؟</summary><p>اللايك 1 للولاد، السيف والريبوست والشير 10 للبنات، ${ANSWER?'والإجابة الصح':'والكومنت'} 5 للدولة المكتوبة. «—» = المنصة مش بتعرض الرقم أو لسه ما وصلش (شير يوتيوب بيتأخر يومين، وفيديوهاته مالهاش رقم سيف).</p></details>`;
-  top_.innerHTML=h;
   const seen=new Set(), ask=all.map((c,i)=>[c,i]).filter(([c])=>!STATIC&&!who[c.p+c.name]&&!seen.has(c.p+c.name)&&seen.add(c.p+c.name));
   unknown.innerHTML=ask.length?`<h2>مش معروف ولد ولا بنت (${ask.length})</h2>`+ask.map(([c,i])=>
     `<div class="u"><b>${esc(c.name)}</b> (${names[c.p]}): ${esc(all.filter(x=>x.p+x.name===c.p+c.name).map(x=>x.text).join(' / '))}
