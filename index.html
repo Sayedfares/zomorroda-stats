@@ -14,7 +14,7 @@ button{font:700 18px Segoe UI;padding:8px 22px;cursor:pointer}.u{background:#fff
 <meta name="robots" content="noindex"><p></p><h1>الحلقة <span id="epname">1</span></h1><p>آخر قراءة: <span id="when">2026-12-29 01:46</span></p>
 <div id="remote" hidden><p><button id="go">🔄 حدّث الأرقام</button> <span id="msg"></span></p>
 <details><summary>⚙️ لصاحب القناة: اللينكات والكود</summary><div class="u form">
-<label>كود التحكم <input id="code" type="password" autocomplete="off"></label>
+<form id="keepcode"><input name="username" value="zomorroda" autocomplete="username" hidden><label>كود التحكم <input id="code" name="password" type="password" autocomplete="current-password"></label><button>🔑 احفظ الكود على الموبايل</button></form>
 <label>رابط يوتيوب <input id="youtube" type="url"></label>
 <label>رابط انستجرام <input id="instagram" type="url"></label>
 <label>رابط فيسبوك <input id="facebook" type="url"></label>
@@ -115,6 +115,12 @@ if(STATIC&&API){
   if(!same)$('when').textContent='—';
   $('code').value=localStorage.getItem('zm-code')||'';
   $('code').onchange=()=>localStorage.setItem('zm-code',$('code').value);
+  // the phone's password manager outlives cleared browsing data; Safari has no store(), it offers its own save/autofill
+  $('keepcode').onsubmit=e=>{e.preventDefault(); const password=$('code').value; if(!password)return;
+    localStorage.setItem('zm-code',password); $('msg').textContent='لو ظهر سؤال حفظ كلمة السر، دوس «حفظ»';
+    if(window.PasswordCredential)navigator.credentials.store(new PasswordCredential({id:'zomorroda',password})).catch(()=>{})};
+  if(window.PasswordCredential&&!$('code').value)navigator.credentials.get({password:true})
+    .then(c=>{if(c&&c.password){$('code').value=c.password; localStorage.setItem('zm-code',c.password)}}).catch(()=>{});
   $('other').onchange=()=>{if($('other').value)location.search='?ep='+Number($('other').value)};
   if(same)fill({...BAKED.links,answer:BAKED.answer});
   let edited=false; document.querySelector('.form').oninput=e=>{if(e.target.id!=='code')edited=true};
