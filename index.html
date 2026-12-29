@@ -105,9 +105,11 @@ function merge(old,now){
     else DATA[p]={...o,...Object.fromEntries(Object.entries(d).filter(([,v])=>v!==null)),error:d.error,stale:d.stale};
   }
 }
-function fill(post){
+// keep: what was already typed stays, but empty boxes still get the saved value (an empty box sent with «حدّث» erases the link)
+function fill(post,keep){
   if(!post)return;
-  LINKS.forEach(p=>$(p).value=post[p]||''); $('answer').value=post.answer||''; $('ytshares').value=post.ytShares??'';
+  const set=(id,v)=>{if(!keep||!$(id).value)$(id).value=v};
+  LINKS.forEach(p=>set(p,post[p]||'')); set('answer',post.answer||''); set('ytshares',post.ytShares??'');
 }
 function apply(res){
   if(res.post)OLD=res.post;
@@ -145,7 +147,7 @@ if(STATIC&&API){
   })();
   if(same)fill({...BAKED.links,answer:BAKED.answer});
   let edited=false; document.querySelector('.form').oninput=e=>{if(e.target.id!=='code')edited=true};
-  call().then(res=>{if(apply(res)&&!edited)fill(res.post)});
+  call().then(res=>{if(apply(res))fill(res.post,edited)});
   const draft=JSON.parse(sessionStorage.getItem('zm-draft')||'[]'); sessionStorage.removeItem('zm-draft');
   draft.forEach(([p,v])=>{$(p).value=v; edited=true});
   let warned='';
