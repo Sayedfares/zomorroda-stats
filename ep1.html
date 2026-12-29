@@ -13,7 +13,7 @@ button{font:700 18px Segoe UI;padding:8px 22px;cursor:pointer}.u{background:#fff
 .pick:not([hidden]){display:block;text-align:center;border:1px solid #1E2A47;border-radius:8px;padding:10px;margin-bottom:12px;color:#1E2A47;font-weight:700;text-decoration:none}
 @media(max-width:600px){body{margin:10px}td,th{padding:4px 5px;font-size:13px}}</style>
 <meta name="robots" content="noindex"><p></p><h1>الحلقة <span id="epname">1</span></h1><p>آخر قراءة: <span id="when">2026-12-29 01:46</span></p>
-<div id="remote" hidden><p><button id="go">🔄 حدّث الأرقام</button> <span id="msg"></span></p>
+<div id="remote" hidden><p>الحلقة <select id="pickep"></select> <button id="newep" disabled>➕ حلقة جديدة</button></p><p><button id="go">🔄 حدّث الأرقام</button> <span id="msg"></span></p>
 <details><summary>⚙️ لصاحب القناة: اللينكات والكود</summary><div class="u form">
 <form id="keepcode"><input name="username" value="zomorroda" autocomplete="username" hidden><label>كود التحكم <input id="code" name="password" type="password" autocomplete="current-password"></label><button>🔑 احفظ الكود على الموبايل</button></form>
 <label>رابط يوتيوب <input id="youtube" type="url"></label>
@@ -24,7 +24,6 @@ button{font:700 18px Segoe UI;padding:8px 22px;cursor:pointer}.u{background:#fff
 <a class="pick" href="pick:facebook" hidden>📲 افتح فيسبوك وهات الرابط</a>
 <label>شير يوتيوب (من الاستوديو) <input id="ytshares" type="number" min="0"></label>
 <label>رقم الإجابة الصح <select id="answer"><option value="">لسه</option><option>1</option><option>2</option><option>3</option></select></label>
-<label>حلقة تانية أو جديدة (اكتب رقمها) <input id="other" type="number" min="1" max="99"></label>
 </div></details></div><div id="unknown"></div>
 <div id="top"></div>
 <details><summary>كل التعليقات</summary><table id="list"></table></details>
@@ -36,6 +35,10 @@ const LAST=/ep\d+\.html$/.test(location.pathname)?0:localStorage.getItem('zm-ep'
 const EP=new URLSearchParams(location.search).get('ep')||(Number(LAST)>Number(BAKED.ep)?LAST:BAKED.ep), same=EP===BAKED.ep;
 const DATA=same?BAKED.data:{}, KEY='zm-'+EP;
 let ANSWER=same?BAKED.answer:null;
+let OLD=same?BAKED.links:{};   // the links saved for this episode
+// one video has several link shapes (youtu.be, shorts/, m.), so compare the video id
+const videoId=u=>(String(u).match(/(?:youtu\.be\/|shorts\/|v=|\/reels?\/|\/p\/|videos\/)([\w-]+)/)||[0,String(u).split('?')[0].replace(/\/$/,'')])[1];
+const sameVideo=(a,b)=>!!b&&videoId(a)===videoId(b);
 const SIDES=/*S*/{}/*E*/;
 const STATIC=/*P*/true;
 const mine=JSON.parse(localStorage.getItem(KEY)||'{}');
@@ -107,6 +110,7 @@ function fill(post){
   LINKS.forEach(p=>$(p).value=post[p]||''); $('answer').value=post.answer||''; $('ytshares').value=post.ytShares??'';
 }
 function apply(res){
+  if(res.post)OLD=res.post;
   if(res.error){$('msg').textContent='❌ '+res.error;return false}
   if(!same||res.time>=BAKED.time){merge(DATA,res.data); if(res.time)$('when').textContent=res.time}
   if(res.post){ANSWER=res.post.answer}
@@ -127,13 +131,30 @@ if(STATIC&&API){
     if(window.PasswordCredential)navigator.credentials.store(new PasswordCredential({id:'zomorroda',password})).catch(()=>{})};
   if(window.PasswordCredential&&!$('code').value)navigator.credentials.get({password:true})
     .then(c=>{if(c&&c.password){$('code').value=c.password; localStorage.setItem('zm-code',c.password)}}).catch(()=>{});
-  $('other').onchange=()=>{const n=Number($('other').value); if(!n)return; localStorage.setItem('zm-ep',n); location.search='?ep='+n};
+  // episodes are picked, never typed: the newest saved one is found by asking the script for the next numbers
+  const go2=n=>{localStorage.setItem('zm-ep',n); location.search='?ep='+n};
+  const options=max=>$('pickep').innerHTML=Array.from({length:Math.max(max,Number(EP))},(_,i)=>i+1)
+    .map(n=>`<option value="${n}" ${n===Number(EP)?'selected':''}>${n}${n>max?' (جديدة)':''}</option>`).join('');
+  options(Number(BAKED.ep));
+  $('pickep').onchange=()=>go2($('pickep').value);
+  (async()=>{let m=Number(BAKED.ep);
+    while(m<99){const r=await fetch(API+'?ep='+(m+1)).then(r=>r.json()).catch(()=>null); if(!r||r.error)return; if(!r.post)break; m++}
+    options(m); $('newep').disabled=false;
+    // links already pasted over the old episode move to the new one instead of being lost
+    $('newep').onclick=()=>{sessionStorage.setItem('zm-draft',JSON.stringify(LINKS.map(p=>[p,$(p).value.trim()]).filter(([p,v])=>v&&!sameVideo(v,OLD[p])))); go2(m+1)};
+  })();
   if(same)fill({...BAKED.links,answer:BAKED.answer});
   let edited=false; document.querySelector('.form').oninput=e=>{if(e.target.id!=='code')edited=true};
   call().then(res=>{if(apply(res)&&!edited)fill(res.post)});
+  const draft=JSON.parse(sessionStorage.getItem('zm-draft')||'[]'); sessionStorage.removeItem('zm-draft');
+  draft.forEach(([p,v])=>{$(p).value=v; edited=true});
+  let warned='';
   $('go').onclick=async()=>{
     const code=$('code').value, body=code?{code,ep:EP,refresh:true,sides:mine}:null;
     if(body&&LINKS.some(p=>$(p).value)) Object.assign(body,{links:Object.fromEntries(LINKS.map(p=>[p,$(p).value.trim()])),answer:$('answer').value,ytShares:$('ytshares').value});
+    const other=body&&body.links&&LINKS.some(p=>body.links[p]&&OLD[p]&&!sameVideo(body.links[p],OLD[p]));
+    if(other&&warned!==JSON.stringify(body.links)){warned=JSON.stringify(body.links);
+      $('msg').textContent=`⚠️ فيه لينك لفيديو غير المحفوظ للحلقة ${EP}. لو دي حلقة جديدة دوس «➕ حلقة جديدة». لو بتصلّح لينك الحلقة ${EP} دوس «حدّث» تاني.`; return}
     $('go').disabled=true; $('msg').textContent=body?'بيقرا… استنى شوية':'';
     const res=await call(body);
     if(apply(res)){$('msg').textContent=body?'✅ اتحدّث':'دي آخر قراءة. التحديث من المنصات لصاحب القناة.'; fill(res.post); edited=false}
